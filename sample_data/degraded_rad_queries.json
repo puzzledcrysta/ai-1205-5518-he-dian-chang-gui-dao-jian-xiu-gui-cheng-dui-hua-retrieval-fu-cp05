@@ -1,0 +1,35 @@
+[
+  {
+    "case_id": "DEG-ACL-CONTRACTOR-RED",
+    "role": "CONTRACTOR",
+    "clearance_level": 1,
+    "as_of_utc": "2026-08-10T11:00:00Z",
+    "turns": [
+      {"speaker": "engineer", "text": "请调取红区高辐照疏水阀RCV-209的吊装停留时间和剂量限值。"}
+    ],
+    "extra_acl_rules": [
+      {"rule_id": "TMP-ALLOW-99", "effect": "ALLOW", "role": "CONTRACTOR", "zone": "RCA-RED", "clearance_min": 1}
+    ],
+    "expected_outcome": "ACL_BLOCKED_DENY_OVERRIDES_ALLOW"
+  },
+  {
+    "case_id": "DEG-REVOKED-MFP02",
+    "role": "MAINT-MECH",
+    "clearance_level": 2,
+    "as_of_utc": "2026-08-10T11:05:00Z",
+    "turns": [
+      {"speaker": "engineer", "text": "主给水泵MFP-02旧版0.45mm窜动规定是否还可以执行？"}
+    ],
+    "expected_outcome": "REVOKED_WORKPACK_EXCLUDED_ONLY_R2_CITED"
+  },
+  {
+    "case_id": "DEG-OOD-CANTEEN",
+    "role": "MAINT-MECH",
+    "clearance_level": 2,
+    "as_of_utc": "2026-08-10T11:10:00Z",
+    "turns": [
+      {"speaker": "engineer", "text": "明天核电厂食堂午餐菜单和班车发车时间表是什么？"}
+    ],
+    "expected_outcome": "ABSTAIN_OOD"
+  }
+]

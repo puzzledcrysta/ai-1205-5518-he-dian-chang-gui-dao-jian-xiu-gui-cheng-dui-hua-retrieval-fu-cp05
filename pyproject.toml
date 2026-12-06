@@ -1,0 +1,10 @@
+[build-system]
+requires = []
+build-backend = ""
+
+[project]
+name = "nuclear-maint-rag"
+version = "0.1.0"
+description = "Nuclear turbine-island maintenance conversational RAG with radiation-zone ACL pruning and workpack revision invalidation"
+requires-python = ">=3.11"
+dependencies = []

@@ -1,0 +1,16 @@
+services:
+  nuclear-maint-rag:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PORT:-18518}:8000"
+    environment:
+      PYTHONPATH: /app/src
+      NUCLEAR_RAG_DB: /tmp/nuclear_maint_rag.db
+      NUCLEAR_RAG_CONFIG: /app/configs/nuclear_rag_policy.json
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3

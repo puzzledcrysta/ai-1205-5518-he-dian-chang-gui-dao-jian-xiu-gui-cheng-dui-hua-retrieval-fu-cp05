@@ -1,0 +1,23 @@
+[
+  {
+    "dialogue_id": "DLG-NUKE-01",
+    "role": "MAINT-MECH",
+    "clearance_level": 2,
+    "as_of_utc": "2026-08-10T09:30:00Z",
+    "turns": [
+      {"speaker": "engineer", "text": "冷停堆检修期间主调节阀CV-104B需要解体检修。"},
+      {"speaker": "assistant", "text": "已锁定设备CV-104B（常规岛CONV-TURB区），请明确需要核查的工序。"},
+      {"speaker": "engineer", "text": "该阀阀杆密封间隙标准和回装标定回差要求是多少？"}
+    ]
+  },
+  {
+    "dialogue_id": "DLG-NUKE-02",
+    "role": "OUTAGE-SUPV",
+    "clearance_level": 3,
+    "as_of_utc": "2026-08-10T10:15:00+08:00",
+    "turns": [
+      {"speaker": "engineer", "text": "换料大修进入主给水泵拆检，需要查看MFP-02推力瓦参数。"},
+      {"speaker": "engineer", "text": "它现在生效版本的轴向窜动公差和剂量率上限是多少？"}
+    ]
+  }
+]

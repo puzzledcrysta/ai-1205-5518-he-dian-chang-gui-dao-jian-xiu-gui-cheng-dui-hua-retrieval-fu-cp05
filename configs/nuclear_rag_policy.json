@@ -1,0 +1,38 @@
+{
+  "policy_id": "NP-2026-OUTAGE-R4",
+  "rrf_k": 45,
+  "bm25_k1": 1.45,
+  "bm25_b": 0.72,
+  "code_exact_boost": 2.4,
+  "ips_propensity_gamma": 0.35,
+  "temperature": 1.35,
+  "ood_min_support_prob": 0.22,
+  "ood_min_lexical_overlap": 0.14,
+  "ood_max_entropy_ratio": 0.96,
+  "acl_rules": [
+    {"rule_id": "ACL-01", "effect": "ALLOW", "role": "RP-L3", "zone": "RCA-RED", "clearance_min": 3},
+    {"rule_id": "ACL-02", "effect": "ALLOW", "role": "MAINT-MECH", "zone": "RCA-AMBER", "clearance_min": 2},
+    {"rule_id": "ACL-03", "effect": "ALLOW", "role": "MAINT-MECH", "zone": "CONV-TURB", "clearance_min": 1},
+    {"rule_id": "ACL-04", "effect": "ALLOW", "role": "OUTAGE-SUPV", "zone": "RCA-RED", "clearance_min": 3},
+    {"rule_id": "ACL-05", "effect": "ALLOW", "role": "OUTAGE-SUPV", "zone": "RCA-AMBER", "clearance_min": 2},
+    {"rule_id": "ACL-06", "effect": "ALLOW", "role": "OUTAGE-SUPV", "zone": "CONV-TURB", "clearance_min": 1},
+    {"rule_id": "ACL-07", "effect": "ALLOW", "role": "CONTRACTOR", "zone": "CONV-TURB", "clearance_min": 1},
+    {"rule_id": "ACL-08", "effect": "DENY", "role": "CONTRACTOR", "zone": "RCA-RED", "clearance_min": 0},
+    {"rule_id": "ACL-09", "effect": "DENY", "role": "CONTRACTOR", "zone": "RCA-AMBER", "clearance_min": 0},
+    {"rule_id": "ACL-10", "effect": "ALLOW", "role": "MAINT-MECH", "zone": "RCA-YELLOW", "clearance_min": 2},
+    {"rule_id": "ACL-11", "effect": "DENY", "role": "VISITOR", "zone": "*", "clearance_min": 0}
+  ],
+  "equipment_aliases": {
+    "主调节阀": "CV-104B",
+    "高调门": "CV-104B",
+    "cv104b": "CV-104B",
+    "高压缸": "HP-TRB-01",
+    "汽轮机高压缸": "HP-TRB-01",
+    "主给水泵": "MFP-02",
+    "电动给水泵": "MFP-02",
+    "凝汽器": "COND-A1",
+    "汽水分离再热器": "MSR-03",
+    "msr": "MSR-03",
+    "一回路疏水阀": "RCV-209"
+  }
+}
