@@ -8,8 +8,11 @@ from typing import Sequence
 
 from .contracts import DialogueTurn, ResolvedMaintQuery
 
+# Boundaries must not rely on \b: CJK characters are word characters, so a tag
+# embedded as "疏水阀RCV-209的" would otherwise be missed. Use explicit
+# alphanumeric/hyphen lookarounds instead.
 EQUIPMENT_CODE_PATTERN = re.compile(
-    r"\b(?:CV|MFP|RCV|COND|HP-TRB|MSR|LP-TRB|SG|RCP)[- ]?\d{1,3}[A-Z]?\b",
+    r"(?<![A-Za-z0-9-])(?:CV|MFP|RCV|COND|HP-TRB|MSR|LP-TRB|SG|RCP)[- ]?\d{1,3}[A-Z]?(?![A-Za-z0-9-])",
     re.IGNORECASE,
 )
 

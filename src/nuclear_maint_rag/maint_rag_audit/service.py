@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.vault_sqlite import open_wal_db
+from ..answer_scope_arbiter.contracts import ScopeDecision
 from ..island_query_resolver.contracts import ResolvedMaintQuery
 from ..nuke_doc_versioner.contracts import DocPolicySnapshot
 from ..radzone_acl_pruner.contracts import PrunedCorpusResult
@@ -42,6 +43,10 @@ class MaintRagAuditService:
         rev_res: FilteredRevisionBatch,
         search_res: HybridSearchOutput,
         verdict: GroundingVerdict,
+        scope: ScopeDecision | None = None,
+        phase_excluded: dict[str, str] | None = None,
+        alias_fingerprint: str = "",
+        alias_count: int = 0,
     ) -> tuple[MaintRagReport, int]:
         """Assemble and persist a full RAG report into the audit ledger."""
         report = assemble_report(
@@ -53,6 +58,10 @@ class MaintRagAuditService:
             rev_res=rev_res,
             search_res=search_res,
             verdict=verdict,
+            scope=scope,
+            phase_excluded=phase_excluded,
+            alias_fingerprint=alias_fingerprint,
+            alias_count=alias_count,
         )
         with self._lock:
             seq = persist_audit_record(self._conn, report)

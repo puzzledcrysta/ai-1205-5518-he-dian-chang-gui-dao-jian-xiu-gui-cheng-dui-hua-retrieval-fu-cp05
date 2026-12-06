@@ -57,6 +57,7 @@ def _decode_snapshot(row: sqlite3.Row) -> DocPolicySnapshot:
         acl_rules=tuple(payload.get("acl_rules", ())),
         workpack_overrides=dict(payload.get("workpack_overrides", {})),
         hyperparams=dict(payload.get("hyperparams", {})),
+        equipment_aliases=dict(payload.get("equipment_aliases", {})),
     )
 
 
@@ -88,6 +89,7 @@ def bootstrap_initial_epoch(
             "policy_id": policy_id,
             "acl_rules": initial_payload.get("acl_rules", []),
             "workpack_overrides": initial_payload.get("workpack_overrides", {}),
+            "equipment_aliases": initial_payload.get("equipment_aliases", {}),
             "hyperparams": {
                 k: v
                 for k, v in initial_payload.items()
@@ -133,6 +135,7 @@ def _snapshot_to_dict(snap: DocPolicySnapshot) -> dict[str, Any]:
         "acl_rules": list(snap.acl_rules),
         "workpack_overrides": snap.workpack_overrides,
         "hyperparams": snap.hyperparams,
+        "equipment_aliases": snap.equipment_aliases,
     }
 
 

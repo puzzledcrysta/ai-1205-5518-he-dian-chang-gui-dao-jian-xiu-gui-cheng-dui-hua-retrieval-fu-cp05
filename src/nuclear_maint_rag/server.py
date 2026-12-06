@@ -59,6 +59,8 @@ def make_handler_class(pipeline: NuclearRagPipeline) -> type[BaseHTTPRequestHand
             "service": "nuclear_maint_rag",
             "version_id": snap.version_id,
             "config_hash": snap.config_hash,
+            "alias_fingerprint": pipeline.query_resolver.alias_fingerprint,
+            "alias_count": pipeline.query_resolver.alias_count,
         }
 
     def handle_routes(_query: dict[str, list[str]]) -> tuple[int, Any]:
@@ -157,6 +159,7 @@ def make_handler_class(pipeline: NuclearRagPipeline) -> type[BaseHTTPRequestHand
             acl_rules=body.get("acl_rules"),
             workpack_overrides=body.get("workpack_overrides"),
             hyperparams=body.get("hyperparams"),
+            equipment_aliases=body.get("equipment_aliases"),
         )
         snap = pipeline.publish_policy(delta)
         return HTTPStatus.OK, {

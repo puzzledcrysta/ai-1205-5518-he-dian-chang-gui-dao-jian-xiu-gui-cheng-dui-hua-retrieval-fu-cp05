@@ -19,6 +19,7 @@ class DocPolicySnapshot:
     acl_rules: tuple[dict[str, Any], ...]
     workpack_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
     hyperparams: dict[str, Any] = field(default_factory=dict)
+    equipment_aliases: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(slots=True, frozen=True)
@@ -44,3 +45,4 @@ class PublishDelta:
     acl_rules: list[dict[str, Any]] | None = None
     workpack_overrides: dict[str, dict[str, Any]] | None = None
     hyperparams: dict[str, Any] | None = None
+    equipment_aliases: dict[str, str] | None = None

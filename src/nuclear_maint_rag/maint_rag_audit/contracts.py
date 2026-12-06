@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
+
+from ..answer_scope_arbiter.contracts import SafetyNotice
 
 
 @dataclass(slots=True, frozen=True)
@@ -39,5 +42,11 @@ class MaintRagReport:
     abstained: bool
     calibrated_confidence: float
     answer_summary: str
+    answer_scope: str = "UNSCOPED"
+    scope_reason: str = ""
+    scope_rationale: str = ""
+    phase_excluded: dict[str, str] = field(default_factory=dict)
+    safety_notices: tuple[SafetyNotice, ...] = field(default_factory=tuple)
+    effective_basis: dict[str, Any] = field(default_factory=dict)
     citations: tuple[CitationEntry, ...] = field(default_factory=tuple)
     cache_flags: dict[str, bool] = field(default_factory=dict)

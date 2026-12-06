@@ -34,5 +34,14 @@
     "汽水分离再热器": "MSR-03",
     "msr": "MSR-03",
     "一回路疏水阀": "RCV-209"
+  },
+  "equipment_systems": {
+    "CV-104B": "MS-TURB-STEAM",
+    "HP-TRB-01": "MS-TURB-STEAM",
+    "LP-TRB-01": "MS-TURB-STEAM",
+    "MSR-03": "MS-TURB-STEAM",
+    "COND-A1": "MS-COND-WATER",
+    "MFP-02": "MS-FEEDWATER",
+    "RCV-209": "MS-RADWASTE"
   }
 }

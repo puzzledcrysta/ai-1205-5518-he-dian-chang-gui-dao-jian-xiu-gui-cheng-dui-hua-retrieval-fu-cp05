@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ..core.vault_sqlite import canonical_sha256
+from ..answer_scope_arbiter.contracts import AnswerScope, SafetyNotice, ScopeDecision
 from ..island_query_resolver.contracts import ResolvedMaintQuery
 from ..nuke_doc_versioner.contracts import DocPolicySnapshot
 from ..radzone_acl_pruner.contracts import PrunedCorpusResult
@@ -46,8 +47,24 @@ def synthesize_answer_summary(
     acl_res: PrunedCorpusResult,
     rev_res: FilteredRevisionBatch,
     verdict: GroundingVerdict,
+    scope: ScopeDecision | None = None,
 ) -> str:
     """Compose factual, non-hallucinatory summary strictly from verified spans or refusal."""
+    if scope is not None and scope.answer_scope == AnswerScope.SYSTEM_SAFETY_ONLY and scope.safety_notices:
+        notice_text = " | ".join(
+            f"【同系统安全提示·非作业步骤】[{n.chunk_id}@{n.char_start}:{n.char_end}] "
+            f"{n.equipment_code}({n.rad_zone}) {n.raw_excerpt}"
+            for n in scope.safety_notices
+        )
+        return (
+            f"目标设备 {scope.key_equipment} 无可用现行作业包（{scope.reason_code}），"
+            f"本单不以其他设备作业包替代作答；仅提供同系统安全提示：" + notice_text
+        )
+    if scope is not None and scope.answer_scope == AnswerScope.SYSTEM_SAFETY_ONLY:
+        return (
+            f"目标设备 {scope.key_equipment} 无可用现行作业包（{scope.reason_code}），"
+            f"本单不以其他设备作业包替代作答，且当前无可用同系统安全提示。"
+        )
     if not acl_res.permitted_chunk_ids:
         return (
             f"已拦截：角色在当前辐射区权限下无可访问作业包（被拦截 {len(acl_res.blocked_chunks)} 份）。"
@@ -65,6 +82,52 @@ def synthesize_answer_summary(
     return f"设备 {eq_label}（{resolved.plant_phase} / {resolved.intent_category}）现行生效规程：" + " | ".join(snippets)
 
 
+def _scope_reason_code(scope: ScopeDecision | None) -> str:
+    return scope.reason_code if scope is not None else "UNSCOPED"
+
+
+def _build_effective_basis(
+    as_of_utc: str,
+    snapshot: DocPolicySnapshot,
+    resolved: ResolvedMaintQuery,
+    acl_res: PrunedCorpusResult,
+    rev_res: FilteredRevisionBatch,
+    scope: ScopeDecision | None,
+    phase_excluded: dict[str, str],
+    alias_fingerprint: str,
+    alias_count: int,
+) -> dict[str, Any]:
+    """Record the effective evidence actually applied for this single answer."""
+    return {
+        "as_of_utc": rev_res.as_of_utc,
+        "version_id": snapshot.version_id,
+        "policy_id": snapshot.policy_id,
+        "config_hash": snapshot.config_hash,
+        "committed_by": snapshot.committed_by,
+        "committed_at_utc": snapshot.committed_at_utc,
+        "policy_note": snapshot.note,
+        "alias_fingerprint": alias_fingerprint,
+        "alias_count": alias_count,
+        "plant_phase": resolved.plant_phase,
+        "phase_guard_excluded": dict(phase_excluded),
+        "answer_scope": scope.answer_scope if scope is not None else AnswerScope.UNSCOPED,
+        "scope_reason": _scope_reason_code(scope),
+        "scope_rationale": scope.rationale if scope is not None else "",
+        "retrieval_chunk_ids": list(scope.retrieval_chunk_ids) if scope is not None else [],
+        "suppressed_related_chunk_ids": list(scope.suppressed_related_chunk_ids) if scope is not None else [],
+        "safety_notice_chunk_ids": [n.chunk_id for n in scope.safety_notices] if scope is not None else [],
+        "acl_permitted_chunk_ids": list(acl_res.permitted_chunk_ids),
+        "acl_blocked_chunks": dict(acl_res.blocked_chunks),
+        "acl_conflict_reports": list(acl_res.conflict_reports),
+        "rev_active_chunk_ids": list(rev_res.active_chunk_ids),
+        "rev_rejected_chunks": dict(rev_res.rejected_chunks),
+        "overlap_conflicts": [
+            f"{o.workpack_family}:R{o.rev_low}~R{o.rev_high}[{o.overlap_start_utc},{o.overlap_end_utc})"
+            for o in rev_res.overlap_conflicts
+        ],
+    }
+
+
 def assemble_report(
     role: str,
     as_of_utc: str,
@@ -74,8 +137,13 @@ def assemble_report(
     rev_res: FilteredRevisionBatch,
     search_res: HybridSearchOutput,
     verdict: GroundingVerdict,
+    scope: ScopeDecision | None = None,
+    phase_excluded: dict[str, str] | None = None,
+    alias_fingerprint: str = "",
+    alias_count: int = 0,
 ) -> MaintRagReport:
     """Assemble immutable MaintRagReport from all pipeline stage outputs."""
+    phase_excluded = dict(phase_excluded or {})
     citations = tuple(
         CitationEntry(
             chunk_id=c.chunk_id,
@@ -91,8 +159,10 @@ def assemble_report(
         verdict_code = "ACL_ALL_BLOCKED"
     elif not rev_res.active_chunk_ids:
         verdict_code = "NO_ACTIVE_WORKPACK"
+    elif scope is not None and scope.answer_scope == AnswerScope.SYSTEM_SAFETY_ONLY:
+        verdict_code = "SCOPE_TARGET_UNAVAILABLE"
 
-    summary = synthesize_answer_summary(resolved, acl_res, rev_res, verdict)
+    summary = synthesize_answer_summary(resolved, acl_res, rev_res, verdict, scope=scope)
     report_seed = {
         "dialogue_id": resolved.dialogue_id,
         "role": role,
@@ -103,6 +173,18 @@ def assemble_report(
         "verdict_code": verdict_code,
     }
     report_id = "RPT-" + canonical_sha256(report_seed)[:12].upper()
+
+    effective_basis = _build_effective_basis(
+        as_of_utc=as_of_utc,
+        snapshot=snapshot,
+        resolved=resolved,
+        acl_res=acl_res,
+        rev_res=rev_res,
+        scope=scope,
+        phase_excluded=phase_excluded,
+        alias_fingerprint=alias_fingerprint,
+        alias_count=alias_count,
+    )
 
     return MaintRagReport(
         report_id=report_id,
@@ -124,6 +206,12 @@ def assemble_report(
         abstained=verdict.abstained or (not acl_res.permitted_chunk_ids) or (not rev_res.active_chunk_ids),
         calibrated_confidence=verdict.calibrated_top_prob,
         answer_summary=summary,
+        answer_scope=scope.answer_scope if scope is not None else AnswerScope.UNSCOPED,
+        scope_reason=_scope_reason_code(scope),
+        scope_rationale=scope.rationale if scope is not None else "",
+        phase_excluded=phase_excluded,
+        safety_notices=scope.safety_notices if scope is not None else (),
+        effective_basis=effective_basis,
         citations=citations,
         cache_flags={
             "acl_cache_hit": acl_res.cache_hit,
@@ -155,6 +243,24 @@ def report_to_dict(report: MaintRagReport) -> dict[str, Any]:
         "abstained": report.abstained,
         "calibrated_confidence": report.calibrated_confidence,
         "answer_summary": report.answer_summary,
+        "answer_scope": report.answer_scope,
+        "scope_reason": report.scope_reason,
+        "scope_rationale": report.scope_rationale,
+        "phase_excluded": report.phase_excluded,
+        "safety_notices": [
+            {
+                "chunk_id": n.chunk_id,
+                "equipment_code": n.equipment_code,
+                "rad_zone": n.rad_zone,
+                "relation": n.relation,
+                "char_start": n.char_start,
+                "char_end": n.char_end,
+                "raw_excerpt": n.raw_excerpt,
+                "matched_terms": list(n.matched_terms),
+            }
+            for n in report.safety_notices
+        ],
+        "effective_basis": report.effective_basis,
         "citations": [
             {
                 "chunk_id": c.chunk_id,

@@ -6,12 +6,13 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from .core.vault_sqlite import load_json_payload
+from .answer_scope_arbiter import AnswerScope, apply_phase_guard, arbitrate_answer_scope, is_phase_compatible
 from .island_query_resolver import IslandQueryService
 from .maint_rag_audit import MaintRagAuditService, MaintRagReport
 from .nuke_doc_versioner import DocPolicySnapshot, NukeDocVersionService, PublishDelta
 from .radzone_acl_pruner import AclPolicyRule, EngineerAccessContext, RadzoneAclPrunerService
 from .reactor_hybrid_search import HybridSearchOutput, ReactorHybridSearchService, SearchChunkInput
-from .step_ground_verify import GroundingCandidateInput, StepGroundVerifyService
+from .step_ground_verify import GroundingCandidateInput, GroundingVerdict, StepGroundVerifyService
 from .workpack_rev_filter import WorkpackRevFilterService
 
 
@@ -27,7 +28,6 @@ class NuclearRagPipeline:
     ) -> None:
         self._policy = load_json_payload(policy_path)
         self._workpacks: list[dict[str, Any]] = list(load_json_payload(workpacks_path))
-
         self.versioner = NukeDocVersionService(
             db_path=db_path,
             initial_policy=self._policy,
@@ -35,13 +35,22 @@ class NuclearRagPipeline:
         )
         snap = self.versioner.current_snapshot()
 
-        self.query_resolver = IslandQueryService(alias_map=self._policy.get("equipment_aliases"))
+        # Equipment aliases seeded from the on-disk policy, then overlaid with the
+        # persisted epoch so hot-published aliases survive a pipeline restart.
+        initial_aliases = dict(self._policy.get("equipment_aliases") or {})
+        if snap.equipment_aliases:
+            initial_aliases.update(snap.equipment_aliases)
+        self.query_resolver = IslandQueryService(
+            alias_map=initial_aliases,
+            initial_snapshot=snap,
+        )
         self.acl_pruner = RadzoneAclPrunerService(snap)
         self.rev_filter = WorkpackRevFilterService(snap)
         self.hybrid_search = ReactorHybridSearchService(snap)
         self.grounder = StepGroundVerifyService(snap)
         self.auditor = MaintRagAuditService(db_path=db_path)
 
+        self.versioner.register_invalidation_hook(self.query_resolver.on_policy_change)
         self.versioner.register_invalidation_hook(self.acl_pruner.on_policy_change)
         self.versioner.register_invalidation_hook(self.rev_filter.on_policy_change)
         self.versioner.register_invalidation_hook(self.hybrid_search.on_policy_change)
@@ -93,7 +102,28 @@ class NuclearRagPipeline:
             config_hash=snapshot.config_hash,
         )
         active_set = set(rev_res.active_chunk_ids)
-        eligible_chunks = [c for c in permitted_chunks if c["chunk_id"] in active_set]
+        active_permitted_chunks = [c for c in permitted_chunks if c["chunk_id"] in active_set]
+
+        # Stage 3b: Plant-phase compatibility guard (full power != cold-shutdown disassembly)
+        phase_eligible_chunks, phase_excluded = apply_phase_guard(
+            active_permitted_chunks, resolved.plant_phase
+        )
+
+        # Stage 3c: System-arbitrated per-device answer scope & isolated safety notices
+        scope = arbitrate_answer_scope(
+            resolved_equipment=resolved.resolved_equipment,
+            plant_phase=resolved.plant_phase,
+            phase_eligible_chunks=phase_eligible_chunks,
+            all_chunks=self._workpacks,
+            acl_blocked=acl_res.blocked_chunks,
+            rev_rejected=rev_res.rejected_chunks,
+            phase_excluded=phase_excluded,
+            system_map=self._policy.get("equipment_systems"),
+        )
+        scoped_set = set(scope.retrieval_chunk_ids)
+        eligible_chunks = [
+            c for c in phase_eligible_chunks if str(c.get("chunk_id", "")) in scoped_set
+        ]
 
         # Stage 4: Heterogeneous BM25 + dense cosine RRF retrieval + stable softmax
         search_inputs = [
@@ -137,11 +167,22 @@ class NuclearRagPipeline:
             for hit in search_res.hits
             if hit.chunk_id in chunk_by_id
         ]
-        verdict = self.grounder.verify(
-            candidates=ground_inputs,
-            query_terms=resolved.search_terms,
-            entropy_ratio=search_res.entropy_ratio,
-        )
+        if scope.answer_scope == AnswerScope.SYSTEM_SAFETY_ONLY:
+            # Target unavailable: no work steps may be cited from other equipment.
+            verdict = GroundingVerdict(
+                abstained=True,
+                decision_code="ABSTAIN_TARGET_WORKPACK_UNAVAILABLE",
+                calibrated_top_prob=0.0,
+                entropy_ratio=search_res.entropy_ratio,
+                citations=(),
+                diagnostics={"scope_safety_notices": float(len(scope.safety_notices))},
+            )
+        else:
+            verdict = self.grounder.verify(
+                candidates=ground_inputs,
+                query_terms=resolved.search_terms,
+                entropy_ratio=search_res.entropy_ratio,
+            )
 
         # Stage 7: Synthesis and persistent audit logging
         return self.auditor.record_execution(
@@ -153,6 +194,10 @@ class NuclearRagPipeline:
             rev_res=rev_res,
             search_res=search_res,
             verdict=verdict,
+            scope=scope,
+            phase_excluded=phase_excluded,
+            alias_fingerprint=self.query_resolver.alias_fingerprint,
+            alias_count=self.query_resolver.alias_count,
         )
 
     def publish_policy(self, delta: PublishDelta) -> DocPolicySnapshot:

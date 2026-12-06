@@ -59,10 +59,15 @@ class NukeDocVersionService:
             if delta.hyperparams:
                 merged_hyper.update(delta.hyperparams)
 
+            merged_aliases = dict(base.equipment_aliases)
+            if delta.equipment_aliases:
+                merged_aliases.update(delta.equipment_aliases)
+
             new_body = {
                 "policy_id": base.policy_id,
                 "acl_rules": delta.acl_rules if delta.acl_rules is not None else list(base.acl_rules),
                 "workpack_overrides": merged_overrides,
+                "equipment_aliases": merged_aliases,
                 "hyperparams": merged_hyper,
             }
             updated = commit_new_epoch(

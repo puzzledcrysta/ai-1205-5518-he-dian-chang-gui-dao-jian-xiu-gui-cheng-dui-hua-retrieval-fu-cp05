@@ -4,7 +4,7 @@
 
 - **领域**：`AI/ML - 搜索与推荐`（对话检索 RAG 与文档权限/版本失效）
 - **运行依赖**：Python 3.11 纯标准库零第三方依赖（`sqlite3` WAL、`http.server.ThreadingHTTPServer`、`argparse`、`dataclasses`、`hashlib`、`unicodedata`）
-- **核心业务目标**：面向核电检修工程师的多轮设备工艺问答，在检索前强制执行辐射区 Deny-First ACL 裁剪与作业包 UTC 半开生效窗过滤，经 BM25 + 稠密投影 RRF 融合、温度校准 OOD 拒识与多字节精确字符偏移溯源，产出可持久化审计的检修答复报告。
+- **核心业务目标**：面向核电检修工程师的多轮设备工艺问答，在检索前强制执行辐射区 Deny-First ACL 裁剪与作业包 UTC 半开生效窗过滤，经目标设备口径裁定与停堆工况门禁、BM25 + 稠密投影 RRF 融合、温度校准 OOD 拒识与多字节精确字符偏移溯源，逐单产出附带有效依据的检修答复报告。
 
 ## 快速运行
 
@@ -24,7 +24,7 @@ PYTHONPATH=src python3 -m nuclear_maint_rag.server --host 0.0.0.0 --port 8000
 
 ## HTTP API 路由
 
-- `GET /healthz`：存活探针与当前活跃 `version_id` / `config_hash`
+- `GET /healthz`：存活探针与当前活跃 `version_id` / `config_hash` / 设备别名指纹
 - `GET /routes`：接口清单
 - `GET /api/v1/version/history`：SQLite WAL 策略修订历史
 - `GET /api/v1/audit/records`：持久化检修答复审计台账
